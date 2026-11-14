@@ -1,171 +1,217 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Ticket } from './components/Ticket.tsx'
-import { BackendError } from './lib/api.ts'
-import { API_URL, DEMO_AL_INICIO, RANGES, RANGO_INICIAL, REFRESCO_MS } from './lib/config.ts'
-import { buckets } from './lib/derive.ts'
-import { useMetrics } from './lib/useMetrics.ts'
-import type { Vista } from './lib/view.ts'
-import { Api } from './sections/Api.tsx'
-import { AppMovil } from './sections/AppMovil.tsx'
-import { Infra } from './sections/Infra.tsx'
-import { Negocio } from './sections/Negocio.tsx'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Ajustes } from './Ajustes.tsx'
+import { Login } from './Login.tsx'
+import { Monitor } from './Monitor.tsx'
+import { Barra, BotonTema } from './components/Barra.tsx'
+import { DEMO_AL_INICIO } from './lib/config.ts'
+import { alVencerSesion, api, mensajeDe } from './lib/session.ts'
+import { useTema } from './lib/tema.ts'
+import type { Fuente, Proyecto, Usuario } from './lib/types.ts'
 
-type Tema = 'light' | 'dark'
+/** undefined: todavía no se sabe si hay sesión. null: no hay. */
+type Sesion = Usuario | null | undefined
 
-const CLAVE_TEMA = 'ofertar-dashboard.tema'
-const horaExacta = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+const CLAVE_PROYECTO = 'monitor.proyecto'
+const RUTA_AJUSTES = '#/ajustes'
+const DEMO: Fuente = { tipo: 'demo' }
 
-const SECCIONES = [
-  { id: 'api', titulo: 'API', bajada: 'Qué le piden al backend y cómo responde.', Contenido: Api },
-  { id: 'app', titulo: 'App', bajada: 'Lo que pasa en los teléfonos, contado por la propia app.', Contenido: AppMovil },
-  { id: 'infraestructura', titulo: 'Infraestructura', bajada: 'El servidor por dentro y los servicios de los que depende.', Contenido: Infra },
-  { id: 'negocio', titulo: 'Negocio', bajada: 'Para qué se está usando OfertAR.', Contenido: Negocio },
-] as const
-
-function temaInicial(): Tema {
+function recordado(): string | null {
   try {
-    const guardado = localStorage.getItem(CLAVE_TEMA)
-    if (guardado === 'light' || guardado === 'dark') return guardado
+    return localStorage.getItem(CLAVE_PROYECTO)
   } catch {
-    // sin almacenamiento: se sigue al sistema
+    return null
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
+/**
+ * Decide qué pantalla va: los datos de ejemplo, el login, los ajustes o el tablero del
+ * proyecto elegido. La sesión vive en una cookie que maneja el servidor del monitor.
+ */
 export default function App() {
-  const [rangoId, setRangoId] = useState(RANGO_INICIAL)
+  const [tema, cambiarTema] = useTema()
   const [demo, setDemo] = useState(DEMO_AL_INICIO)
-  const [tema, setTema] = useState<Tema>(temaInicial)
-  const rango = RANGES.find((r) => r.id === rangoId) ?? RANGES[1]
-  const { datos, rangoDeDatos, error, cargando, actualizar } = useMetrics(rango, demo)
+  const [user, setUser] = useState<Sesion>(undefined)
+  const [proyectos, setProyectos] = useState<Proyecto[] | null>(null)
+  const [errorProyectos, setErrorProyectos] = useState<string | null>(null)
+  const [elegido, setElegido] = useState<string | null>(recordado)
+  const [enAjustes, setEnAjustes] = useState(() => window.location.hash === RUTA_AJUSTES)
+
+  const botonTema = <BotonTema tema={tema} onCambiar={cambiarTema} />
+
+  // ¿Hay sesión? Con la demo abierta no hace falta saberlo.
+  useEffect(() => {
+    if (demo || user !== undefined) return
+    let vigente = true
+    api<{ user: Usuario }>('GET', '/auth/me')
+      .then((r) => vigente && setUser(r.user))
+      .catch(() => vigente && setUser(null))
+    return () => {
+      vigente = false
+    }
+  }, [demo, user])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = tema
-  }, [tema])
+    alVencerSesion(() => setUser(null))
+    return () => alVencerSesion(null)
+  }, [])
 
-  const cambiarTema = () => {
-    const nuevo: Tema = tema === 'dark' ? 'light' : 'dark'
-    setTema(nuevo)
+  const traerProyectos = useCallback(async () => {
     try {
-      localStorage.setItem(CLAVE_TEMA, nuevo)
+      setProyectos(await api<Proyecto[]>('GET', '/projects'))
+      setErrorProyectos(null)
+    } catch (e) {
+      setErrorProyectos(mensajeDe(e))
+    }
+  }, [])
+
+  useEffect(() => {
+    if (user) void traerProyectos()
+    else setProyectos(null)
+  }, [user, traerProyectos])
+
+  useEffect(() => {
+    const alCambiar = () => setEnAjustes(window.location.hash === RUTA_AJUSTES)
+    window.addEventListener('hashchange', alCambiar)
+    return () => window.removeEventListener('hashchange', alCambiar)
+  }, [])
+
+  const irA = (ajustes: boolean) => {
+    window.location.hash = ajustes ? RUTA_AJUSTES : ''
+    setEnAjustes(ajustes)
+  }
+
+  const elegir = (id: string) => {
+    setElegido(id)
+    try {
+      localStorage.setItem(CLAVE_PROYECTO, id)
     } catch {
-      // sin almacenamiento el tema dura lo que la pestaña
+      // sin almacenamiento la elección dura lo que la pestaña
     }
   }
 
-  const vista: Vista | null = useMemo(() => {
-    if (!datos || !rangoDeDatos) return null
-    return {
-      res: datos.series,
-      bs: buckets(datos.series, datos.fetchedAt),
-      step: datos.series.step,
-      rango: rangoDeDatos,
-      errores: datos.errors,
-      status: datos.status,
-      ahora: datos.fetchedAt,
+  const salir = async () => {
+    try {
+      await api('POST', '/auth/logout')
+    } finally {
+      setUser(null)
     }
-  }, [datos, rangoDeDatos])
+  }
 
-  const desactualizado = cargando && rangoDeDatos !== null && rangoDeDatos.id !== rango.id
+  const actual = proyectos?.find((p) => p.id === elegido) ?? proyectos?.[0] ?? null
+  const fuente: Fuente | null = useMemo(() => (actual ? { tipo: 'proyecto', id: actual.id } : null), [actual?.id])
+
+  if (demo) {
+    return (
+      <Monitor
+        fuente={DEMO}
+        nombre="Proyecto de ejemplo"
+        derecha={
+          <>
+            {botonTema}
+            <button type="button" onClick={() => setDemo(false)}>
+              Salir de la demo
+            </button>
+          </>
+        }
+      />
+    )
+  }
+
+  if (user === undefined) return <p className="cargando">Cargando…</p>
+
+  if (user === null) return <Login onEntrar={setUser} onDemo={() => setDemo(true)} derecha={botonTema} />
+
+  const cuenta = (
+    <>
+      {botonTema}
+      {!enAjustes && (
+        <button type="button" onClick={() => irA(true)}>
+          Ajustes
+        </button>
+      )}
+      <button type="button" onClick={() => void salir()} title={`Sesión de ${user.username}`}>
+        Salir
+      </button>
+    </>
+  )
+
+  if (enAjustes && proyectos) {
+    return <Ajustes user={user} proyectos={proyectos} onProyectos={traerProyectos} onVolver={() => irA(false)} derecha={cuenta} />
+  }
+
+  if (!proyectos || !actual || !fuente) {
+    return (
+      <div className="app">
+        <Barra>
+          <div className="barra-acciones">{cuenta}</div>
+        </Barra>
+        {errorProyectos ? (
+          <main className="sin-backend">
+            <h2>No se pudieron cargar los proyectos</h2>
+            <p>{errorProyectos}</p>
+            <div>
+              <button type="button" className="boton-principal" onClick={() => void traerProyectos()}>
+                Reintentar
+              </button>
+            </div>
+          </main>
+        ) : !proyectos ? (
+          <p className="cargando">Cargando proyectos…</p>
+        ) : (
+          <main className="sin-backend">
+            <h2>Todavía no hay proyectos vinculados</h2>
+            <p>
+              {user.role === 'admin'
+                ? 'Vinculá el primero con la URL de su backend. Tiene que exponer /telemetry/** como indica el contrato (docs/CONTRATO.md).'
+                : 'Pedile a una cuenta admin que vincule el primero.'}
+            </p>
+            <div>
+              {user.role === 'admin' && (
+                <button type="button" className="boton-principal" onClick={() => irA(true)}>
+                  Vincular un proyecto
+                </button>
+              )}
+              <button type="button" onClick={() => setDemo(true)}>
+                Ver con datos de ejemplo
+              </button>
+            </div>
+          </main>
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="app">
-      <header className="barra">
-        <h1>
-          OfertAR <span>Métricas</span>
-        </h1>
-
-        <fieldset className="rangos">
-          <legend>Rango de tiempo</legend>
-          {RANGES.map((r) => (
-            <label key={r.id}>
-              <input type="radio" name="rango" value={r.id} checked={r.id === rangoId} onChange={() => setRangoId(r.id)} />
-              <span>{r.label}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        <div className="barra-acciones">
-          <span className="barra-estado" aria-live="polite">
-            {cargando ? 'Actualizando…' : datos ? `Actualizado ${horaExacta.format(datos.fetchedAt * 1000)}` : ''}
-          </span>
-          <button type="button" onClick={actualizar} title={`Se actualiza solo cada ${REFRESCO_MS / 1000} segundos`}>
-            Actualizar
-          </button>
-          <label className="interruptor">
-            <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} />
-            <span>Datos de ejemplo</span>
-          </label>
-          <button type="button" onClick={cambiarTema} aria-pressed={tema === 'dark'}>
-            {tema === 'dark' ? 'Tema claro' : 'Tema oscuro'}
-          </button>
-        </div>
-      </header>
-
-      {demo && (
-        <p className="aviso aviso-demo" role="status">
-          Estás viendo datos de ejemplo, generados en el navegador. No son métricas reales de OfertAR.
-        </p>
-      )}
-
-      {error && vista && !demo && (
-        <p className="aviso aviso-error" role="alert">
-          No se pudo actualizar ({error.message}). Lo que ves es de las {horaExacta.format(vista.ahora * 1000)}.
-        </p>
-      )}
-
-      {!vista && error && (
-        <main className="sin-backend">
-          <h2>{error.message}</h2>
-          <p>{error instanceof BackendError ? error.detalle : 'Ocurrió un error inesperado al pedir las métricas.'}</p>
-          <p className="sin-backend-url">
-            El tablero está consultando <code>{API_URL === '/api' ? '/api (Vite lo reenvía al backend configurado en VITE_PROXY_TARGET)' : API_URL}</code>
-          </p>
-          <div>
-            <button type="button" className="boton-principal" onClick={actualizar}>
-              Reintentar
-            </button>
-            <button type="button" onClick={() => setDemo(true)}>
-              Ver con datos de ejemplo
-            </button>
-          </div>
-        </main>
-      )}
-
-      {!vista && !error && <p className="cargando">Cargando métricas…</p>}
-
-      {vista && (
-        <div className={desactualizado ? 'cuerpo cuerpo-atenuado' : 'cuerpo'}>
-          <aside className="resumen">
-            <Ticket vista={vista} />
-            <nav aria-label="Secciones">
-              {SECCIONES.map((s) => (
-                <a key={s.id} href={`#${s.id}`}>
-                  {s.titulo}
-                </a>
-              ))}
-            </nav>
-          </aside>
-
-          <main>
-            {SECCIONES.map(({ id, titulo, bajada, Contenido }) => (
-              <section key={id} id={id} className="seccion">
-                <header>
-                  <h2>{titulo}</h2>
-                  <p>{bajada}</p>
-                </header>
-                <div className="grilla">
-                  <Contenido {...vista} />
-                </div>
-              </section>
+    <Monitor
+      // Otro proyecto es otro tablero: no se arrastra nada del anterior.
+      key={actual.id}
+      fuente={fuente}
+      nombre={actual.name}
+      izquierda={
+        <label className="barra-proyecto">
+          <span className="solo-lectores">Proyecto</span>
+          <select value={actual.id} onChange={(e) => elegir(e.target.value)}>
+            {proyectos.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
             ))}
-            <footer className="pie">
-              Una muestra por minuto. Los conteos se muestran por minuto para que rangos con intervalos de distinto tamaño se puedan comparar.
-              Cada gráfico tiene su tabla equivalente en «Ver tabla».
-            </footer>
-          </main>
-        </div>
-      )}
-    </div>
+          </select>
+        </label>
+      }
+      derecha={cuenta}
+      salidas={
+        <>
+          {user.role === 'admin' && (
+            <button type="button" onClick={() => irA(true)}>
+              Revisar el proyecto en Ajustes
+            </button>
+          )}
+          <button type="button" onClick={() => setDemo(true)}>
+            Ver con datos de ejemplo
+          </button>
+        </>
+      }
+    />
   )
 }

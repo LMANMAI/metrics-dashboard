@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Servidor compilado y datos del monitor (cuentas, proyectos y sus claves)
+dist-server
+data

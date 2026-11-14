@@ -5,11 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>OfertAR: métricas</title>
+    <title>Monitor de métricas</title>
     <script>
       // Antes de pintar, para que no haya un destello del tema equivocado.
       try {
-        var t = localStorage.getItem('ofertar-dashboard.tema')
+        var t = localStorage.getItem('monitor.tema')
         document.documentElement.dataset.theme =
           t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
       } catch (e) {

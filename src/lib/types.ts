@@ -1,4 +1,4 @@
-/** Lo que devuelve el backend en /telemetry/**. Los tiempos son epoch en segundos. */
+/** Lo que devuelve el backend de un proyecto en /telemetry/** (ver docs/CONTRATO.md). Los tiempos son epoch en segundos. */
 
 export type Kind = 'timer' | 'counter' | 'gauge'
 
@@ -52,9 +52,17 @@ export type AppError = {
   fatal: boolean
 }
 
+/** Una métrica que el proyecto tiene con datos recientes (GET /telemetry/metrics). */
+export type CatalogEntry = {
+  name: string
+  kind: Kind
+  lastTs: number
+}
+
 /** Todo lo que el tablero necesita para dibujarse. */
 export type Snapshot = {
   series: SeriesResponse
+  catalog: CatalogEntry[]
   status: BackendStatus
   errors: AppError[]
   /** Cuándo se pidió (epoch en segundos, reloj del navegador). */
@@ -69,3 +77,23 @@ export type Range = {
   seconds: number
   step: number
 }
+
+/** Una cuenta del monitor. */
+export type Usuario = {
+  id: string
+  username: string
+  role: 'admin' | 'member'
+  createdAt: number
+}
+
+/** Un proyecto vinculado al monitor. La clave de lectura nunca llega al navegador. */
+export type Proyecto = {
+  id: string
+  name: string
+  baseUrl: string
+  hasKey: boolean
+  createdAt: number
+}
+
+/** De dónde salen los datos que se muestran. */
+export type Fuente = { tipo: 'demo' } | { tipo: 'proyecto'; id: string }

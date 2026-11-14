@@ -1,7 +1,7 @@
 /*
- * Tablero de métricas de OfertAR.
+ * Monitor de métricas.
  *
- * Marca: el navy "libro contable" y el cyan "resaltador" de la app, con su misma tipografía.
+ * Marca: un navy "libro contable" y un cyan "resaltador".
  * Los paneles forman una grilla reglada, como las hojas de un libro contable: líneas finas
  * entre celdas, sin tarjetas flotantes ni sombras. La única pieza con volumen es el ticket
  * del resumen.
@@ -144,7 +144,8 @@ ul {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -1005,6 +1006,365 @@ input {
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* ── Barra: selector de proyecto ────────────────────────────── */
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.barra-proyecto select {
+  max-width: 220px;
+  padding: 6px 30px 6px 12px;
+  border: 1px solid rgba(153, 178, 204, 0.4);
+  border-radius: 8px;
+  background: rgba(125, 212, 245, 0.1)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23c9d6e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 11px center;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+
+.barra-proyecto option {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 400;
+}
+
+/* ── Botones, campos y mensajes (login y ajustes) ───────────── */
+
+.boton {
+  padding: 8px 14px;
+  border: 1px solid var(--regla);
+  border-radius: 9px;
+  background: var(--superficie);
+  color: var(--tinta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.boton:hover:not(:disabled) {
+  background: var(--lavado);
+}
+
+.boton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.boton.boton-principal {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .boton.boton-principal {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--navy);
+}
+
+.boton.boton-principal:hover:not(:disabled) {
+  background: var(--navy);
+  filter: brightness(1.25);
+}
+
+:root[data-theme='dark'] .boton.boton-principal:hover:not(:disabled) {
+  background: var(--cyan);
+  filter: brightness(1.08);
+}
+
+.boton-chico {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+/* El rojo de estado no alcanza contraste como texto: acá va de fondo, con texto blanco. */
+.boton.boton-peligro {
+  background: #b42318;
+  border-color: #b42318;
+  color: #ffffff;
+}
+
+.boton.boton-peligro:hover {
+  background: #912018;
+}
+
+.boton-enlace {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--tinta-2);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.boton-enlace:hover {
+  color: var(--tinta);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.campo > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.campo small {
+  color: var(--tinta-3);
+  font-size: 12px;
+}
+
+.campo input,
+.campo select,
+.en-linea input,
+.tabla select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--eje);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+.tabla select,
+.en-linea input {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.campo input::placeholder,
+.en-linea input::placeholder {
+  color: var(--tinta-3);
+}
+
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.casilla input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--navy);
+}
+
+.mensaje {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mensaje-error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.mensaje-ok {
+  background: #ecfdf3;
+  color: #05603a;
+}
+
+:root[data-theme='dark'] .mensaje-error {
+  background: #3b1213;
+  color: #fecdca;
+}
+
+:root[data-theme='dark'] .mensaje-ok {
+  background: #0b2e1f;
+  color: #a6f4c5;
+}
+
+/* ── Login ──────────────────────────────────────────────────── */
+
+.acceso {
+  display: flex;
+  justify-content: center;
+  padding: 72px 16px;
+}
+
+.acceso-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 380px;
+  padding: 28px;
+  border: 1px solid var(--regla);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.acceso-tarjeta h2 {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.acceso-tarjeta > p:not(.mensaje) {
+  color: var(--tinta-2);
+  font-size: 13.5px;
+}
+
+.acceso-tarjeta .boton-principal {
+  margin-top: 4px;
+  padding: 10px 14px;
+}
+
+.acceso-tarjeta .boton-enlace {
+  align-self: center;
+}
+
+/* ── Ajustes ────────────────────────────────────────────────── */
+
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+.ajustes > h2 {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--regla);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.bloque > * {
+  max-width: 100%;
+}
+
+.bloque > .tabla-scroll,
+.bloque > .formulario,
+.bloque > .mensaje {
+  align-self: stretch;
+}
+
+.bloque h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.bloque header p {
+  margin-top: 4px;
+  max-width: 72ch;
+  color: var(--tinta-2);
+  font-size: 13.5px;
+}
+
+.bloque code {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.bloque .tabla td {
+  vertical-align: middle;
+}
+
+.celda-url {
+  overflow-wrap: anywhere;
+  color: var(--tinta-2);
+}
+
+.celda-acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.celda-acciones > * + * {
+  margin-left: 6px;
+}
+
+.en-linea {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.etiqueta {
+  color: var(--tinta-3);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--regla);
+}
+
+.formulario h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.formulario > .campo {
+  max-width: 460px;
+}
+
+.formulario-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  max-width: 720px;
+}
+
+.formulario-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sin-secciones {
+  max-width: 560px;
+  padding: 32px 0;
+}
+
+.sin-secciones h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.sin-secciones p {
+  color: var(--tinta-2);
 }
 
 /* ── Pantallas angostas ─────────────────────────────────────── */

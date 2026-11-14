@@ -4,6 +4,7 @@ import { Panel } from '../components/Panel.tsx'
 import { RankedBars } from '../components/RankedBars.tsx'
 import { TimeChart, tablaDeSeries } from '../components/TimeChart.tsx'
 import type { ChartSeries } from '../components/TimeChart.tsx'
+import { esExternos, esRateLimit } from '../lib/custom.ts'
 import type { Bucket } from '../lib/derive.ts'
 import { field, filasDeTiempos, group, last, mean, merge, mergeGroups, pick, rate, topN } from '../lib/derive.ts'
 import { megas, ms, msEje, num, pct } from '../lib/format.ts'
@@ -20,7 +21,12 @@ function gauge(res: SeriesResponse, bs: Bucket[], nombre: string): (number | nul
   return mean(merge(pick(res, nombre)), bs)
 }
 
-export function Infra({ res, bs, step }: Vista) {
+export function Infra({ res, bs, step, nombres }: Vista) {
+  // Cada panel aparece solo si el proyecto expone la métrica de la que sale.
+  const hay = (...metricas: string[]) => metricas.some((m) => nombres.has(m))
+  const hayExternos = [...nombres].some(esExternos)
+  const hayRateLimit = [...nombres].some(esRateLimit)
+
   const heap = useMemo(() => {
     const usado = merge(pick(res, 'jvm.memory.used', (t) => t.area === 'heap'))
     const tope = last(mean(merge(pick(res, 'jvm.memory.max', (t) => t.area === 'heap')), bs))
@@ -51,7 +57,7 @@ export function Infra({ res, bs, step }: Vista) {
   )
 
   const externos = useMemo(() => {
-    const llamadas = pick(res, 'ofertar.outbound.requests')
+    const llamadas = res.series.filter((s) => esExternos(s.name))
     const porHost = group(llamadas, (t) => t.host ?? 'desconocido')
     const { top, resto } = topN(porHost, 6)
     const series: ChartSeries[] = top.map((host) => ({
@@ -84,7 +90,10 @@ export function Infra({ res, bs, step }: Vista) {
   )
 
   const rechazos: ChartSeries[] = useMemo(() => {
-    const reglas = group(pick(res, 'ofertar.ratelimit.rejected'), (t) => t.regla ?? 'otra')
+    const reglas = group(
+      res.series.filter((s) => esRateLimit(s.name)),
+      (t) => t.regla ?? t.rule ?? 'otra',
+    )
     const claves = [...reglas.keys()].sort()
     if (claves.length === 0) return [{ key: 'ninguno', label: 'Rechazados', color: SERIE[0], values: bs.map(() => 0) }]
     return claves.map((regla) => ({ key: regla, label: `Regla ${regla}`, color: colorDe('regla', regla), values: rate(reglas.get(regla), bs) }))
@@ -92,61 +101,77 @@ export function Infra({ res, bs, step }: Vista) {
 
   return (
     <>
-      <Panel title="Memoria" subtitle="Pico de heap de la JVM en cada intervalo" span={4} table={() => tablaDeSeries(bs, step, heap.serie, megas)}>
-        {heap.actual !== null && heap.tope !== null && (
-          <Meter label="Ahora" value={heap.actual} max={heap.tope} text={`${megas(heap.actual)} de ${megas(heap.tope)}`} />
-        )}
-        <TimeChart buckets={bs} step={step} series={heap.serie} mode="area" format={megas} axisFormat={megas} height={150} label="Memoria heap en uso" />
-      </Panel>
+      {hay('jvm.memory.used') && (
+        <Panel title="Memoria" subtitle="Pico de heap de la JVM en cada intervalo" span={4} table={() => tablaDeSeries(bs, step, heap.serie, megas)}>
+          {heap.actual !== null && heap.tope !== null && (
+            <Meter label="Ahora" value={heap.actual} max={heap.tope} text={`${megas(heap.actual)} de ${megas(heap.tope)}`} />
+          )}
+          <TimeChart buckets={bs} step={step} series={heap.serie} mode="area" format={megas} axisFormat={megas} height={150} label="Memoria heap en uso" />
+        </Panel>
+      )}
 
-      <Panel title="Procesador" subtitle="Uso promedio de CPU" span={4} table={() => tablaDeSeries(bs, step, cpu, porcentaje)}>
-        <TimeChart buckets={bs} step={step} series={cpu} mode="line" format={porcentaje} axisFormat={porcentaje} minTop={0.2} label="Uso de CPU del backend y del servidor" />
-      </Panel>
+      {hay('process.cpu.usage', 'system.cpu.usage') && (
+        <Panel title="Procesador" subtitle="Uso promedio de CPU" span={4} table={() => tablaDeSeries(bs, step, cpu, porcentaje)}>
+          <TimeChart buckets={bs} step={step} series={cpu} mode="line" format={porcentaje} axisFormat={porcentaje} minTop={0.2} label="Uso de CPU del backend y del servidor" />
+        </Panel>
+      )}
 
-      <Panel title="Conexiones a MySQL" subtitle="Pool de conexiones (HikariCP)" span={4} table={() => tablaDeSeries(bs, step, pool.series, cantidad)}>
-        {pool.enUso !== null && pool.tope !== null && (
-          <Meter label="En uso ahora" value={pool.enUso} max={pool.tope} text={`${num(pool.enUso)} de ${num(pool.tope)}`} />
-        )}
-        <TimeChart buckets={bs} step={step} series={pool.series} mode="line" format={cantidad} height={150} minTop={4} label="Conexiones del pool: en uso, libres y pedidos esperando" />
-      </Panel>
+      {hay('hikaricp.connections.active', 'hikaricp.connections.idle') && (
+        <Panel title="Conexiones a la base" subtitle="Pool de conexiones (HikariCP)" span={4} table={() => tablaDeSeries(bs, step, pool.series, cantidad)}>
+          {pool.enUso !== null && pool.tope !== null && (
+            <Meter label="En uso ahora" value={pool.enUso} max={pool.tope} text={`${num(pool.enUso)} de ${num(pool.tope)}`} />
+          )}
+          <TimeChart buckets={bs} step={step} series={pool.series} mode="line" format={cantidad} height={150} minTop={4} label="Conexiones del pool: en uso, libres y pedidos esperando" />
+        </Panel>
+      )}
 
-      <Panel
-        title="Servicios externos"
-        subtitle="Tiempo promedio de respuesta de cada servicio al que llama el backend"
-        span={8}
-        table={() => ({
-          columnas: ['Servicio', 'Llamadas', 'Fallidas', 'Promedio', 'p95 más alto'],
-          filas: externos.filas.map((f) => [
-            f.clave,
-            num(f.cantidad),
-            f.errores ? `${num(f.errores)} (${pct(f.errores / f.cantidad)})` : '0',
-            f.promedio === null ? '—' : ms(f.promedio),
-            f.p95 === null ? '—' : ms(f.p95),
-          ]),
-        })}
-      >
-        <TimeChart buckets={bs} step={step} series={externos.series} mode="line" format={ms} axisFormat={msEje} label="Tiempo de respuesta de los servicios externos" />
-      </Panel>
+      {hayExternos && (
+        <Panel
+          title="Servicios externos"
+          subtitle="Tiempo promedio de respuesta de cada servicio al que llama el backend"
+          span={8}
+          table={() => ({
+            columnas: ['Servicio', 'Llamadas', 'Fallidas', 'Promedio', 'p95 más alto'],
+            filas: externos.filas.map((f) => [
+              f.clave,
+              num(f.cantidad),
+              f.errores ? `${num(f.errores)} (${pct(f.errores / f.cantidad)})` : '0',
+              f.promedio === null ? '—' : ms(f.promedio),
+              f.p95 === null ? '—' : ms(f.p95),
+            ]),
+          })}
+        >
+          <TimeChart buckets={bs} step={step} series={externos.series} mode="line" format={ms} axisFormat={msEje} label="Tiempo de respuesta de los servicios externos" />
+        </Panel>
+      )}
 
-      <Panel title="Mensajes de log" subtitle="Advertencias y errores por minuto" span={4} table={() => tablaDeSeries(bs, step, logs, porMinuto)}>
-        <TimeChart buckets={bs} step={step} series={logs} mode="stack" format={porMinuto} totalLabel="En total" label="Mensajes de log de nivel WARN y ERROR por minuto" />
-      </Panel>
+      {hay('logback.events') && (
+        <Panel title="Mensajes de log" subtitle="Advertencias y errores por minuto" span={4} table={() => tablaDeSeries(bs, step, logs, porMinuto)}>
+          <TimeChart buckets={bs} step={step} series={logs} mode="stack" format={porMinuto} totalLabel="En total" label="Mensajes de log de nivel WARN y ERROR por minuto" />
+        </Panel>
+      )}
 
-      <Panel title="Consultas a la base" subtitle="Métodos de repositorio más llamados, con su tiempo promedio" span={6}>
-        <RankedBars
-          items={consultas.map((f) => ({ label: f.clave, value: f.cantidad, detail: f.promedio === null ? undefined : ms(f.promedio) }))}
-          format={num}
-          empty="Todavía no hay consultas registradas en este rango."
-        />
-      </Panel>
+      {hay('spring.data.repository.invocations') && (
+        <Panel title="Consultas a la base" subtitle="Métodos de repositorio más llamados, con su tiempo promedio" span={6}>
+          <RankedBars
+            items={consultas.map((f) => ({ label: f.clave, value: f.cantidad, detail: f.promedio === null ? undefined : ms(f.promedio) }))}
+            format={num}
+            empty="Todavía no hay consultas registradas en este rango."
+          />
+        </Panel>
+      )}
 
-      <Panel title="Hilos de la JVM" subtitle="Hilos vivos, promedio" span={3} table={() => tablaDeSeries(bs, step, hilos, cantidad)}>
-        <TimeChart buckets={bs} step={step} series={hilos} mode="area" format={cantidad} height={170} label="Hilos vivos de la JVM" />
-      </Panel>
+      {hay('jvm.threads.live') && (
+        <Panel title="Hilos de la JVM" subtitle="Hilos vivos, promedio" span={3} table={() => tablaDeSeries(bs, step, hilos, cantidad)}>
+          <TimeChart buckets={bs} step={step} series={hilos} mode="area" format={cantidad} height={170} label="Hilos vivos de la JVM" />
+        </Panel>
+      )}
 
-      <Panel title="Rate limiting" subtitle="Pedidos rechazados por minuto" span={3} table={() => tablaDeSeries(bs, step, rechazos, porMinuto)}>
-        <TimeChart buckets={bs} step={step} series={rechazos} mode="stack" format={porMinuto} height={170} label="Pedidos rechazados por el límite de pedidos por IP" />
-      </Panel>
+      {hayRateLimit && (
+        <Panel title="Rate limiting" subtitle="Pedidos rechazados por minuto" span={3} table={() => tablaDeSeries(bs, step, rechazos, porMinuto)}>
+          <TimeChart buckets={bs} step={step} series={rechazos} mode="stack" format={porMinuto} height={170} label="Pedidos rechazados por el límite de pedidos por IP" />
+        </Panel>
+      )}
     </>
   )
 }

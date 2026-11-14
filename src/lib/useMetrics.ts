@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cargar } from './api.ts'
 import { REFRESCO_MS } from './config.ts'
-import type { Range, Snapshot } from './types.ts'
+import type { Fuente, Range, Snapshot } from './types.ts'
 
 export type Metricas = {
   /** Lo último que se pudo traer; se conserva mientras llega lo nuevo y si un refresco falla. */
@@ -17,7 +17,7 @@ export type Metricas = {
  * Trae los datos del rango elegido y los refresca solos. Mientras llega lo nuevo se sigue
  * mostrando lo anterior (atenuado): sin esqueletos ni saltos de diseño.
  */
-export function useMetrics(rango: Range, demo: boolean): Metricas {
+export function useMetrics(rango: Range, fuente: Fuente): Metricas {
   const [datos, setDatos] = useState<Snapshot | null>(null)
   const [rangoDeDatos, setRangoDeDatos] = useState<Range | null>(null)
   const [error, setError] = useState<Error | null>(null)
@@ -36,7 +36,7 @@ export function useMetrics(rango: Range, demo: boolean): Metricas {
       enCurso.current = control
       setCargando(true)
       try {
-        const snapshot = await cargar(rango, demo, control.signal)
+        const snapshot = await cargar(rango, fuente, control.signal)
         if (!vigente || control.signal.aborted) return
         setDatos(snapshot)
         setRangoDeDatos(rango)
@@ -65,7 +65,7 @@ export function useMetrics(rango: Range, demo: boolean): Metricas {
       document.removeEventListener('visibilitychange', alVolver)
       enCurso.current?.abort()
     }
-  }, [rango, demo, pedido])
+  }, [rango, fuente, pedido])
 
   return { datos, rangoDeDatos, error, cargando, actualizar }
 }

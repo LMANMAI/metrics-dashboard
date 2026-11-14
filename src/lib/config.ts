@@ -1,15 +1,6 @@
 import type { Range } from './types.ts'
 
-/**
- * De dónde salen los datos.
- *  - `npm run dev`: /api, que Vite reenvía al backend (ver vite.config.ts).
- *  - build: VITE_API_URL; sin definir, el backend de producción de OfertAR.
- */
-export const API_URL: string = import.meta.env.DEV
-  ? '/api'
-  : (import.meta.env.VITE_API_URL ?? 'https://ofertar-backend-ofertar-backend.qr2vg3.easypanel.host')
-
-/** Datos de ejemplo en vez del backend: VITE_DEMO=true o ?demo en la URL. */
+/** Arrancar con datos de ejemplo, sin iniciar sesión: VITE_DEMO=true o ?demo en la URL. */
 export const DEMO_AL_INICIO: boolean =
   import.meta.env.VITE_DEMO === 'true' ||
   (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo'))
@@ -30,32 +21,3 @@ export const RANGES: Range[] = [
 ]
 
 export const RANGO_INICIAL = '1h'
-
-/** Las métricas que pide el tablero, en un solo pedido. */
-export const METRICAS = [
-  'http.server.requests',
-  'spring.data.repository.invocations',
-  'jvm.memory.used',
-  'jvm.memory.max',
-  'jvm.threads.live',
-  'process.cpu.usage',
-  'system.cpu.usage',
-  'hikaricp.connections.active',
-  'hikaricp.connections.idle',
-  'hikaricp.connections.pending',
-  'hikaricp.connections.max',
-  'logback.events',
-  'ofertar.outbound.requests',
-  'ofertar.tickets.processed',
-  'ofertar.ratelimit.rejected',
-  'ofertar.users.total',
-  'ofertar.tickets.total',
-  'app.devices.active',
-  'app.sessions',
-  'app.start',
-  'app.screen.views',
-  'app.screen.time',
-  'app.api.requests',
-  'app.errors',
-  'app.events',
-] as const

@@ -198,20 +198,20 @@ export function demoSnapshot(rango: Range, ahora: number): Snapshot {
   c.counter('logback.events', { level: 'error' }, (t) => (incidente(t) ? trafico(t) * 0.022 : trafico(t) * 0.0006))
   for (const [host, parte, ms] of HOSTS) {
     const ocr = host.startsWith('ocr-')
-    c.timer('ofertar.outbound.requests', { host, outcome: 'ok' }, (t) => trafico(t) * parte * (incidente(t) && ocr ? 0.2 : 1), () => ms)
-    c.timer('ofertar.outbound.requests', { host, outcome: ocr ? 'http_5xx' : 'error' }, (t) => trafico(t) * parte * (incidente(t) && ocr ? 0.8 : 0.008), () => ms * 1.4)
+    c.timer('demo.outbound.requests', { host, outcome: 'ok' }, (t) => trafico(t) * parte * (incidente(t) && ocr ? 0.2 : 1), () => ms)
+    c.timer('demo.outbound.requests', { host, outcome: ocr ? 'http_5xx' : 'error' }, (t) => trafico(t) * parte * (incidente(t) && ocr ? 0.8 : 0.008), () => ms * 1.4)
   }
   for (const [repository, method, parte, ms] of REPOSITORIOS) {
     c.timer('spring.data.repository.invocations', { repository, method, state: 'SUCCESS' }, (t) => trafico(t) * parte, () => ms)
   }
-  c.counter('ofertar.ratelimit.rejected', { regla: 'auth' }, (t) => (ruido('rl', Math.floor(t / 1800)) > 0.82 ? 2.5 : 0))
+  c.counter('demo.ratelimit.rejected', { regla: 'auth' }, (t) => (ruido('rl', Math.floor(t / 1800)) > 0.82 ? 2.5 : 0))
 
   // ── Negocio ──
-  c.counter('ofertar.tickets.processed', { status: 'processed' }, (t) => (incidente(t) ? 0.1 : 1) * trafico(t) * 0.026)
-  c.counter('ofertar.tickets.processed', { status: 'failed' }, (t) => trafico(t) * (incidente(t) ? 0.02 : 0.0016))
-  c.counter('ofertar.tickets.processed', { status: 'duplicate' }, (t) => trafico(t) * 0.0012)
-  c.gauge('ofertar.users.total', {}, (t) => 1184 + Math.floor((t - 1_780_000_000) / 5400))
-  c.gauge('ofertar.tickets.total', {}, (t) => 5320 + Math.floor((t - 1_780_000_000) / 1300))
+  c.counter('demo.tickets.processed', { status: 'processed' }, (t) => (incidente(t) ? 0.1 : 1) * trafico(t) * 0.026)
+  c.counter('demo.tickets.processed', { status: 'failed' }, (t) => trafico(t) * (incidente(t) ? 0.02 : 0.0016))
+  c.counter('demo.tickets.processed', { status: 'duplicate' }, (t) => trafico(t) * 0.0012)
+  c.gauge('demo.users.total', {}, (t) => 1184 + Math.floor((t - 1_780_000_000) / 5400))
+  c.gauge('demo.tickets.total', {}, (t) => 5320 + Math.floor((t - 1_780_000_000) / 1300))
 
   // ── App ──
   const dispositivos = (t: number) => trafico(t) / 2.6
@@ -248,6 +248,7 @@ export function demoSnapshot(rango: Range, ahora: number): Snapshot {
 
   return {
     series: { from, to: ahora, step: rango.step, series: c.series },
+    catalog: [...new Map(c.series.map((s) => [s.name, { name: s.name, kind: s.kind, lastTs: fin - 60 }])).values()],
     status: {
       serverTime: ahora,
       uptimeSeconds: 3 * 86400 + 4 * 3600 + (ahora % 3600),

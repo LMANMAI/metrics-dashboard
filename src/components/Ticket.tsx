@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { APP, panelesPropios } from '../lib/custom.ts'
 import { claseHttp, field, group, last, merge, minutosCubiertos, overallMean, pick, sumar, totalCount, worst } from '../lib/derive.ts'
 import { duracion, fechaLargaDe, ms, num, pct } from '../lib/format.ts'
 import type { Vista } from '../lib/view.ts'
@@ -24,11 +25,11 @@ function Icono({ nivel }: { nivel: Nivel }) {
 }
 
 /**
- * El resumen del rango, impreso como un ticket de compra: el objeto que OfertAR existe para
- * leer. Arriba qué se pidió, en el medio el detalle por rubro y abajo el veredicto.
+ * El resumen del rango, impreso como un ticket de compra. Arriba qué proyecto y qué rango,
+ * en el medio el detalle por rubro (solo los que el proyecto tiene) y abajo el veredicto.
  */
 export function Ticket({ vista }: { vista: Vista }) {
-  const { res, bs, rango, errores, status, ahora } = vista
+  const { proyecto, res, bs, nombres, rango, errores, status, ahora } = vista
 
   const r = useMemo(() => {
     const http = pick(res, 'http.server.requests')
@@ -37,8 +38,14 @@ export function Ticket({ vista }: { vista: Vista }) {
     const errores5xx = totalCount(merge(http.filter((s) => claseHttp(s.tags.status) === '5xx')))
     const minutos = minutosCubiertos(bs)
     const activos = sumar([...group(pick(res, 'app.devices.active'), (t) => t.platform ?? 'otros').values()].map((m) => field(m, bs, 'max')))
-    const tickets = group(pick(res, 'ofertar.tickets.processed'), (t) => t.status ?? 'otro')
-    const registros = merge(http.filter((s) => s.tags.uri === '/auth/register' && s.tags.method === 'POST' && claseHttp(s.tags.status) === 'ok'))
+    // Hasta cuatro métricas propias: el último valor de un gauge o el total de un contador.
+    const propias: [nombre: string, valor: string][] = panelesPropios(res, bs)
+      .filter((p) => p.tipo === 'cifra' || p.tipo === 'conteo')
+      .slice(0, 4)
+      .map((p) => {
+        const ultimo = last(p.series[0].values)
+        return [p.titulo, p.tipo === 'conteo' ? num(p.total) : ultimo === null ? '—' : num(Math.round(ultimo))]
+      })
     return {
       pedidos,
       porMinuto: minutos > 0 ? pedidos / minutos : 0,
@@ -48,9 +55,7 @@ export function Ticket({ vista }: { vista: Vista }) {
       activos: last(activos),
       pantallas: totalCount(merge(pick(res, 'app.screen.views'))),
       erroresApp: totalCount(merge(pick(res, 'app.errors'))),
-      ticketsLeidos: totalCount(tickets.get('processed')),
-      ticketsFallidos: totalCount(tickets.get('failed')),
-      cuentasNuevas: totalCount(registros),
+      propias,
       esperaDePool: (worst(merge(pick(res, 'hikaricp.connections.pending')), 'max') ?? 0) > 0,
     }
   }, [res, bs])
@@ -61,15 +66,16 @@ export function Ticket({ vista }: { vista: Vista }) {
   const motivos: { nivel: Nivel; texto: string }[] = []
   if (r.tasa5xx >= 0.05) motivos.push({ nivel: 'critico', texto: `${pct(r.tasa5xx)} de los pedidos terminó en error del servidor.` })
   else if (r.tasa5xx >= 0.01) motivos.push({ nivel: 'aviso', texto: `${pct(r.tasa5xx)} de los pedidos terminó en error del servidor.` })
-  if (!status.enabled) motivos.push({ nivel: 'aviso', texto: 'Las métricas están apagadas en el backend (METRICAS_ENABLED).' })
+  if (!status.enabled) motivos.push({ nivel: 'aviso', texto: 'Las métricas están apagadas en el backend del proyecto.' })
   else if (sinMuestra === null) motivos.push({ nivel: 'aviso', texto: 'El backend todavía no guardó ninguna muestra.' })
   else if (sinMuestra > 180) motivos.push({ nivel: 'aviso', texto: `El backend no guarda muestras desde hace ${duracion(sinMuestra)}.` })
   if (fatales > 0) motivos.push({ nivel: 'aviso', texto: fatales === 1 ? 'Un error cerró la app.' : `${fatales} errores cerraron la app.` })
-  if (r.esperaDePool) motivos.push({ nivel: 'aviso', texto: 'Hubo pedidos esperando una conexión a MySQL.' })
+  if (r.esperaDePool) motivos.push({ nivel: 'aviso', texto: 'Hubo pedidos esperando una conexión a la base.' })
   const nivel: Nivel = motivos.some((m) => m.nivel === 'critico') ? 'critico' : motivos.length ? 'aviso' : 'bien'
 
-  const rubros: [titulo: string, lineas: [nombre: string, valor: string][]][] = [
-    [
+  const rubros: [titulo: string, lineas: [nombre: string, valor: string][]][] = []
+  if (nombres.has('http.server.requests')) {
+    rubros.push([
       'API',
       [
         ['Pedidos atendidos', num(r.pedidos)],
@@ -78,38 +84,33 @@ export function Ticket({ vista }: { vista: Vista }) {
         ['Respuesta promedio', r.promedio === null ? '—' : ms(r.promedio)],
         ['p95 más alto', r.p95 === null ? '—' : ms(r.p95)],
       ],
-    ],
-    [
+    ])
+  }
+  if (APP.some((m) => nombres.has(m))) {
+    rubros.push([
       'App',
       [
         ['Dispositivos activos ahora', r.activos === null ? '—' : num(Math.round(r.activos))],
         ['Pantallas vistas', num(r.pantallas)],
         ['Errores reportados', num(r.erroresApp)],
       ],
-    ],
+    ])
+  }
+  if (r.propias.length > 0) rubros.push(['Proyecto', r.propias])
+  rubros.push([
+    'Backend',
     [
-      'Negocio',
-      [
-        ['Tickets leídos', num(r.ticketsLeidos)],
-        ['Tickets que fallaron', num(r.ticketsFallidos)],
-        ['Cuentas nuevas', num(r.cuentasNuevas)],
-      ],
+      ['Encendido hace', duracion(status.uptimeSeconds)],
+      ['Última muestra', sinMuestra === null ? 'ninguna' : `hace ${duracion(Math.max(0, sinMuestra))}`],
+      ['Historia guardada', `${status.retentionDays} días`],
     ],
-    [
-      'Backend',
-      [
-        ['Encendido hace', duracion(status.uptimeSeconds)],
-        ['Última muestra', sinMuestra === null ? 'ninguna' : `hace ${duracion(Math.max(0, sinMuestra))}`],
-        ['Historia guardada', `${status.retentionDays} días`],
-      ],
-    ],
-  ]
+  ])
 
   return (
     <div className="ticket-sombra">
       <article className="ticket" aria-label="Resumen del rango">
         <header>
-          <strong>OfertAR</strong>
+          <strong>{proyecto}</strong>
           <span>Resumen de {rango.phrase}</span>
           <time dateTime={new Date(ahora * 1000).toISOString()}>{fechaLargaDe(ahora)}</time>
         </header>
