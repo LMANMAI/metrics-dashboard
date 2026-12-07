@@ -1,15 +1,14 @@
 import { useMemo } from 'react'
-import { Panel } from '../components/Panel.tsx'
+import { MasDetalle, Panel } from '../components/Panel.tsx'
 import { RankedBars } from '../components/RankedBars.tsx'
 import { TimeChart, tablaDeSeries } from '../components/TimeChart.tsx'
 import type { ChartSeries } from '../components/TimeChart.tsx'
 import { field, filasDeTiempos, group, mean, merge, pick, rate, totalCount } from '../lib/derive.ts'
-import { diaHoraDe, ms, msEje, num } from '../lib/format.ts'
+import { diaHoraDe, ms, msEje, num, porMinuto } from '../lib/format.ts'
 import { ESTADO, ORDINAL, OTROS, SERIE, colorDe } from '../lib/palette.ts'
 import type { AppError } from '../lib/types.ts'
 import type { Vista } from '../lib/view.ts'
 
-const porMinuto = (v: number) => `${num(v)} por min`
 const dispositivos = (v: number) => num(Math.round(v * 10) / 10)
 
 const PLATAFORMAS: [clave: string, nombre: string, color: string][] = [
@@ -85,53 +84,72 @@ export function AppMovil({ res, bs, step, errores }: Vista) {
 
   return (
     <>
-      <Panel
-        title="Dispositivos activos"
-        subtitle="Instalaciones que usaron la app en los últimos 5 minutos (pico del intervalo)"
-        span={6}
-        table={() => tablaDeSeries(bs, step, activos, dispositivos)}
-      >
-        <TimeChart buckets={bs} step={step} series={activos} mode="line" format={dispositivos} minTop={4} label="Dispositivos activos por plataforma" />
-      </Panel>
+      <div className="grilla">
+        <Panel
+          title="Dispositivos activos"
+          subtitle="Cuánta gente tiene la app abierta ahora, por plataforma"
+          pista="Cuenta los teléfonos que usaron la app en los últimos 5 minutos. Sirve para saber a cuántas personas afecta un problema y en qué plataforma."
+          span={6}
+          table={() => tablaDeSeries(bs, step, activos, dispositivos)}
+        >
+          <TimeChart buckets={bs} step={step} series={activos} mode="line" format={dispositivos} minTop={4} label="Dispositivos activos por plataforma" />
+        </Panel>
 
-      <Panel
-        title="Pedidos que fallaron en el teléfono"
-        subtitle="Por minuto, contados por la app: incluye los que nunca llegaron al backend"
-        span={6}
-        table={() => tablaDeSeries(bs, step, resultados, porMinuto)}
-      >
-        <TimeChart buckets={bs} step={step} series={resultados} mode="stack" format={porMinuto} totalLabel="En total" minTop={1} label="Pedidos de la app que fallaron, por minuto y por motivo" />
-      </Panel>
+        <Panel
+          title="Pedidos que fallaron en el teléfono"
+          subtitle="Lo que la gente vio fallar, incluso lo que nunca llegó al backend"
+          pista="Naranja claro: el teléfono no tenía conexión o el pedido tardó demasiado; suele ser la red de la persona. Rojo: el backend respondió con error. Amarillo: el pedido fue rechazado (por ejemplo, sesión vencida)."
+          span={6}
+          table={() => tablaDeSeries(bs, step, resultados, porMinuto)}
+        >
+          <TimeChart buckets={bs} step={step} series={resultados} mode="stack" format={porMinuto} totalLabel="En total" minTop={1} label="Pedidos de la app que fallaron, por minuto y por motivo" />
+        </Panel>
 
-      <Panel title="Pantallas más vistas" subtitle="Veces que se abrió cada pantalla y cuánto se quedó la gente" span={4}>
-        <RankedBars items={pantallas} format={num} empty="Todavía no llegó telemetría de pantallas en este rango." />
-      </Panel>
+        <Panel
+          title="Errores de la app"
+          subtitle="Fallas del propio código de la app, por tipo"
+          pista="«Respuesta fuera de contrato» quiere decir que el backend mandó datos con una forma que la app no esperaba: suele pasar después de un cambio en la API."
+          span={4}
+          table={() => tablaDeSeries(bs, step, erroresPorTipo, porMinuto)}
+        >
+          <TimeChart buckets={bs} step={step} series={erroresPorTipo} mode="stack" format={porMinuto} totalLabel="En total" label="Errores reportados por la app por minuto" />
+        </Panel>
 
-      <Panel
-        title="Espera del usuario"
-        subtitle="Lo que tarda un pedido contando la red del teléfono"
-        span={4}
-        table={() => tablaDeSeries(bs, step, latencia, ms)}
-      >
-        <TimeChart buckets={bs} step={step} series={latencia} mode="line" format={ms} axisFormat={msEje} label="Tiempo de respuesta visto desde la app: p50 y p95" />
-      </Panel>
+        <Panel title="Últimos errores" subtitle="El mensaje exacto de cada error, para saber qué arreglar" span={8}>
+          <ListaDeErrores errores={errores} />
+        </Panel>
+      </div>
 
-      <Panel
-        title="Arranque de la app"
-        subtitle="Desde que carga el JavaScript hasta que queda lista, promedio"
-        span={4}
-        table={() => tablaDeSeries(bs, step, arranque, ms)}
-      >
-        <TimeChart buckets={bs} step={step} series={arranque} mode="line" format={ms} axisFormat={msEje} label="Tiempo de arranque de la app por plataforma" />
-      </Panel>
+      <MasDetalle texto="Ver uso de pantallas y tiempos de la app">
+        <Panel
+          title="Pantallas más vistas"
+          subtitle="Qué partes de la app se usan más y cuánto tiempo"
+          pista="El número es cuántas veces se abrió la pantalla; debajo, cuánto se quedó la gente en promedio."
+          span={4}
+        >
+          <RankedBars items={pantallas} format={num} empty="Todavía no llegó telemetría de pantallas en este rango." />
+        </Panel>
 
-      <Panel title="Errores de la app" subtitle="Errores por minuto, por tipo" span={4} table={() => tablaDeSeries(bs, step, erroresPorTipo, porMinuto)}>
-        <TimeChart buckets={bs} step={step} series={erroresPorTipo} mode="stack" format={porMinuto} totalLabel="En total" label="Errores reportados por la app por minuto" />
-      </Panel>
+        <Panel
+          title="Espera del usuario"
+          subtitle="Lo que espera la persona en el teléfono, contando su red"
+          pista="Siempre es más que el tiempo de la API, porque suma el viaje por la red móvil. Si la API anda rápida pero esto sube, el problema está en la red o en el teléfono."
+          span={4}
+          table={() => tablaDeSeries(bs, step, latencia, ms)}
+        >
+          <TimeChart buckets={bs} step={step} series={latencia} mode="line" format={ms} axisFormat={msEje} label="Tiempo de respuesta visto desde la app: p50 y p95" />
+        </Panel>
 
-      <Panel title="Últimos errores" subtitle="Lo que reportaron los teléfonos, del más nuevo al más viejo" span={8}>
-        <ListaDeErrores errores={errores} />
-      </Panel>
+        <Panel
+          title="Arranque de la app"
+          subtitle="Cuánto tarda la app en quedar lista al abrirla"
+          pista="Promedio por plataforma. Si sube después de publicar una versión nueva, algo de esa versión la hizo más pesada."
+          span={4}
+          table={() => tablaDeSeries(bs, step, arranque, ms)}
+        >
+          <TimeChart buckets={bs} step={step} series={arranque} mode="line" format={ms} axisFormat={msEje} label="Tiempo de arranque de la app por plataforma" />
+        </Panel>
+      </MasDetalle>
     </>
   )
 }

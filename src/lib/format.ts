@@ -86,3 +86,16 @@ export function intervalo(t: number, paso: number, conDia: boolean): string {
   if (paso <= 60) return conDia ? diaHoraDe(t) : horaDe(t)
   return `${conDia ? diaHoraDe(t) : horaDe(t)} – ${horaDe(fin)}`
 }
+
+/** Para tooltips y tablas de conteos: "12,4 por min". */
+export const porMinuto = (v: number): string => `${num(v)} por min`
+
+/** Un valor que puede faltar: con dato se formatea, sin dato es una raya. */
+export function oRaya(v: number | null | undefined, formato: (v: number) => string): string {
+  return v === null || v === undefined ? '—' : formato(v)
+}
+
+/** "12 (0,4 %)" o "0": una cantidad con su peso sobre el total. */
+export function conPorcentaje(parte: number, total: number): string {
+  return parte > 0 && total > 0 ? `${num(parte)} (${pct(parte / total)})` : '0'
+}

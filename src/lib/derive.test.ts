@@ -12,6 +12,7 @@ import {
   mean,
   merge,
   mergeGroups,
+  nivelHttp,
   pick,
   rate,
   sumar,
@@ -107,7 +108,7 @@ describe('tablas y plegado', () => {
     const filas = filasDeTiempos(
       http,
       (t) => `${t.method} ${t.uri}`,
-      (t) => (claseHttp(t.status) === '5xx' ? 'error' : claseHttp(t.status) === '4xx' ? 'aviso' : 'ok'),
+      (t) => nivelHttp(t.status),
     )
     expect(filas.map((f) => f.clave)).toEqual(['GET /offers', 'POST /auth/login'])
     expect(filas[0]).toMatchObject({ cantidad: 50, errores: 10, avisos: 0, promedio: 168, p95: 800, max: 900 })

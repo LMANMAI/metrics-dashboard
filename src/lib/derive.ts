@@ -244,3 +244,9 @@ export function sumar(listas: (number | null)[][]): (number | null)[] {
 export function minutosCubiertos(bs: Bucket[]): number {
   return bs.reduce((a, b) => a + b.minutes, 0)
 }
+
+/** Cómo cuenta un pedido HTTP en una tabla: 5xx es error, 4xx es aviso. */
+export function nivelHttp(status: string | undefined): 'ok' | 'aviso' | 'error' {
+  const clase = claseHttp(status)
+  return clase === '5xx' ? 'error' : clase === '4xx' ? 'aviso' : 'ok'
+}

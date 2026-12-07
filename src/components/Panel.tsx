@@ -4,8 +4,10 @@ import type { Tabla } from './TimeChart.tsx'
 
 type Props = {
   title: string
-  /** Qué se está midiendo y en qué unidad, en una línea. */
+  /** Qué busca mostrar el gráfico, en una línea y en palabras simples. */
   subtitle?: string
+  /** Cómo leerlo: qué es normal y qué conviene revisar. Se despliega a pedido. */
+  pista?: string
   /** Columnas que ocupa de las 12 de la grilla. */
   span?: 3 | 4 | 6 | 8 | 12
   /** Los mismos datos como tabla; si está, el panel ofrece cambiar de vista. */
@@ -13,8 +15,8 @@ type Props = {
   children: ReactNode
 }
 
-/** Una celda de la grilla: título, qué mide, y el gráfico o su tabla equivalente. */
-export function Panel({ title, subtitle, span = 6, table, children }: Props) {
+/** Una celda de la grilla: título, para qué sirve, el gráfico (o su tabla) y cómo leerlo. */
+export function Panel({ title, subtitle, pista, span = 6, table, children }: Props) {
   const [verTabla, setVerTabla] = useState(false)
   const id = useId()
   return (
@@ -31,7 +33,35 @@ export function Panel({ title, subtitle, span = 6, table, children }: Props) {
         )}
       </header>
       {verTabla && table ? <TablaDeDatos tabla={table()} /> : children}
+      {pista && (
+        <details className="pista">
+          <summary>Cómo leerlo</summary>
+          <p>{pista}</p>
+        </details>
+      )}
     </section>
+  )
+}
+
+/**
+ * Los gráficos secundarios de una sección, plegados: primero se ve lo importante y el
+ * detalle se abre solo si hace falta.
+ */
+export function MasDetalle({ texto, children }: { texto: string; children: ReactNode }) {
+  const [abierto, setAbierto] = useState(false)
+  const id = useId()
+  return (
+    <div className="detalle">
+      <button type="button" className="boton-detalle" aria-expanded={abierto} aria-controls={id} onClick={() => setAbierto((a) => !a)}>
+        <span className="boton-detalle-flecha" aria-hidden="true" />
+        {abierto ? 'Ocultar el detalle' : texto}
+      </button>
+      {abierto && (
+        <div id={id} className="grilla">
+          {children}
+        </div>
+      )}
+    </div>
   )
 }
 

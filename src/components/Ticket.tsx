@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { claseHttp, field, group, last, merge, minutosCubiertos, overallMean, pick, sumar, totalCount, worst } from '../lib/derive.ts'
-import { duracion, fechaLargaDe, ms, num, pct } from '../lib/format.ts'
+import { duracion, fechaLargaDe, ms, num, oRaya, pct } from '../lib/format.ts'
 import type { Vista } from '../lib/view.ts'
 
 type Nivel = 'bien' | 'aviso' | 'critico'
@@ -75,14 +75,14 @@ export function Ticket({ vista }: { vista: Vista }) {
         ['Pedidos atendidos', num(r.pedidos)],
         ['Por minuto, en promedio', num(r.porMinuto)],
         ['Errores del servidor', pct(r.tasa5xx)],
-        ['Respuesta promedio', r.promedio === null ? '—' : ms(r.promedio)],
-        ['p95 más alto', r.p95 === null ? '—' : ms(r.p95)],
+        ['Respuesta promedio', oRaya(r.promedio, ms)],
+        ['p95 más alto', oRaya(r.p95, ms)],
       ],
     ],
     [
       'App',
       [
-        ['Dispositivos activos ahora', r.activos === null ? '—' : num(Math.round(r.activos))],
+        ['Dispositivos activos ahora', oRaya(r.activos, (v) => num(Math.round(v)))],
         ['Pantallas vistas', num(r.pantallas)],
         ['Errores reportados', num(r.erroresApp)],
       ],

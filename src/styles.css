@@ -59,6 +59,14 @@
   --estado-critico: #d03b3b;
 
   --pista: #cde2fb;
+
+  --error-fondo: #fef2f2;
+  --error-tinta: #991b1b;
+
+  /* Movimiento: corto para responder, un poco más largo para entrar */
+  --rapido: 120ms;
+  --medio: 200ms;
+  --curva: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root[data-theme='dark'] {
@@ -96,6 +104,9 @@
   --ordinal-3: #b7d3f6;
 
   --pista: #17376b;
+
+  --error-fondo: #3a1215;
+  --error-tinta: #fecaca;
 }
 
 * {
@@ -111,8 +122,11 @@ html {
   html {
     scroll-behavior: auto;
   }
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
+    animation: none !important;
   }
 }
 
@@ -149,6 +163,29 @@ input {
   color: inherit;
 }
 
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Saltar al tablero: invisible hasta que llega el foco del teclado. */
+.saltar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--cyan);
+  color: var(--navy);
+  font-weight: 700;
+  transform: translateY(-160%);
+}
+
+.saltar:focus-visible {
+  transform: none;
+}
+
 :focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
@@ -171,9 +208,20 @@ input {
 }
 
 .barra h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+
+.barra h1 span {
+  margin-left: -4px;
+}
+
+.marca {
+  flex: none;
 }
 
 .barra h1 span {
@@ -204,13 +252,16 @@ input {
 }
 
 .rangos span {
-  display: block;
-  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
   color: #c9d6e6;
   cursor: pointer;
+  transition: background-color var(--rapido) var(--curva), color var(--rapido) var(--curva);
 }
 
 .rangos span:hover {
@@ -245,22 +296,49 @@ input {
   text-align: right;
 }
 
-.barra button {
-  padding: 5px 12px;
+.boton-barra {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid rgba(153, 178, 204, 0.4);
   border-radius: 8px;
   background: transparent;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color var(--rapido) var(--curva), transform var(--rapido) var(--curva);
 }
 
-.barra button:hover {
+.boton-barra:hover:not(:disabled) {
   background: rgba(125, 212, 245, 0.12);
+}
+
+.boton-barra:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.boton-icono {
+  width: 36px;
+  padding: 0;
+}
+
+.girando {
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .interruptor {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 36px;
   cursor: pointer;
 }
 
@@ -284,13 +362,25 @@ input {
 }
 
 .aviso-error {
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--error-fondo);
+  color: var(--error-tinta);
 }
 
 .cargando {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 64px 24px;
-  color: var(--tinta-3);
+  color: var(--tinta-2);
+}
+
+.cargando-punto {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--regla);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
 }
 
 .sin-backend {
@@ -323,13 +413,23 @@ input {
   margin-top: 22px;
 }
 
-.sin-backend button {
-  padding: 9px 16px;
+.sin-backend .boton {
+  min-height: 44px;
+  padding: 0 18px;
   border: 1px solid var(--regla);
   border-radius: 10px;
   background: var(--superficie);
   font-weight: 600;
   cursor: pointer;
+  transition: transform var(--rapido) var(--curva), filter var(--rapido) var(--curva);
+}
+
+.sin-backend .boton:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.sin-backend .boton:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .sin-backend .boton-principal {
@@ -344,16 +444,13 @@ input {
   color: var(--navy);
 }
 
-/* ── Cuerpo: ticket a la izquierda, secciones a la derecha ──── */
+/* ── Cuerpo: pestañas arriba, un sector a la vez ────────────── */
 
 .cuerpo {
-  display: grid;
-  grid-template-columns: 296px minmax(0, 1fr);
-  gap: 28px;
-  max-width: 1760px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 24px;
-  transition: opacity 160ms;
+  padding: 16px 24px 24px;
+  transition: opacity var(--medio) var(--curva);
 }
 
 /* Mientras llega el rango nuevo se sostiene el dibujo anterior, atenuado. */
@@ -361,36 +458,54 @@ input {
   opacity: 0.55;
 }
 
-.resumen {
+/* Pestañas de sección: pegadas debajo de la barra, marcan dónde se está leyendo. */
+.pestanas {
   position: sticky;
-  top: 80px;
-  align-self: start;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
-  padding-bottom: 8px;
-  scrollbar-width: thin;
-}
-
-.resumen nav {
+  top: var(--alto-barra, 0px);
+  z-index: 10;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 18px;
-  font-size: 13px;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 8px 0;
+  background: var(--plano);
+  border-bottom: 1px solid var(--regla);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.resumen nav a {
+.pestanas a {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   color: var(--tinta-2);
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--eje);
-  text-underline-offset: 3px;
+  text-decoration: none;
+  transition: background-color var(--rapido) var(--curva), color var(--rapido) var(--curva);
 }
 
-.resumen nav a:hover {
+.pestanas a:hover {
+  background: var(--lavado);
   color: var(--tinta);
-  text-decoration-color: var(--cyan);
-  text-decoration-thickness: 2px;
+}
+
+.pestanas a[aria-current] {
+  color: var(--tinta);
+}
+
+/* El subrayado de resaltador, como el rango elegido arriba. */
+.pestanas a[aria-current]::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -9px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--cyan);
 }
 
 /* ── Ticket ─────────────────────────────────────────────────── */
@@ -517,27 +632,185 @@ input {
 
 /* ── Secciones y grilla reglada ─────────────────────────────── */
 
-.seccion + .seccion {
-  margin-top: 36px;
-}
-
-.seccion > header {
+/* Cada sector abre con la pregunta que responde, para qué sirve y para quién es. */
+.seccion-intro {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  margin-bottom: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 32px;
+  margin-bottom: 20px;
+}
+
+.seccion-intro > div {
+  max-width: 72ch;
 }
 
 .seccion h2 {
-  font-size: 22px;
-  line-height: 1.25;
+  color: var(--tinta-3);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.seccion > header p {
+.seccion-pregunta {
+  margin: 2px 0 6px;
+  color: var(--tinta);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.seccion-intro p:last-child {
   color: var(--tinta-2);
+  font-size: 15px;
+}
+
+.seccion-para {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--regla);
+  border-radius: 999px;
+  color: var(--tinta-2);
+  font-size: 13px !important;
+}
+
+.seccion-para strong {
+  color: var(--tinta);
+}
+
+/* Resumen: el ticket con el veredicto y al lado una señal por sector. */
+.resumen-grilla {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.ver-mas {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 6px;
+  color: var(--tinta-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--eje);
+  text-underline-offset: 3px;
+  transition: color var(--rapido) var(--curva), text-decoration-color var(--rapido) var(--curva);
+}
+
+.ver-mas:hover {
+  color: var(--tinta);
+  text-decoration-color: var(--cyan);
+  text-decoration-thickness: 2px;
+}
+
+/* Lo secundario de cada sector, plegado debajo de lo principal. */
+.detalle {
+  margin-top: 20px;
+}
+
+.detalle > .grilla {
+  margin-top: 14px;
+}
+
+.boton-detalle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--regla);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--tinta);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--rapido) var(--curva), transform var(--rapido) var(--curva);
+}
+
+.boton-detalle:hover {
+  background: var(--lavado);
+}
+
+.boton-detalle:active {
+  transform: scale(0.98);
+}
+
+.boton-detalle-flecha {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--medio) var(--curva);
+}
+
+.boton-detalle[aria-expanded='true'] .boton-detalle-flecha {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+/* «Cómo leerlo»: la explicación de cada gráfico, a un clic. */
+.pista {
+  /* Al pie del panel: en una fila, todos los «Cómo leerlo» quedan a la misma altura. */
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--grilla);
+  font-size: 12.5px;
+}
+
+.pista summary {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  width: fit-content;
+  color: var(--tinta-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pista summary {
+  list-style: none;
+}
+
+.pista summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Un signo de pregunta en círculo marca que se puede desplegar. */
+.pista summary::before {
+  content: '?';
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pista[open] summary::before {
+  content: '−';
+}
+
+.pista summary:hover {
+  color: var(--tinta);
+}
+
+.pista p {
+  max-width: 70ch;
+  padding: 2px 0 4px;
+  color: var(--tinta-2);
+  line-height: 1.5;
 }
 
 /*
@@ -556,6 +829,8 @@ input {
 }
 
 .panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 16px 18px 14px;
   background: var(--superficie);
@@ -594,6 +869,11 @@ input {
   margin-bottom: 10px;
 }
 
+/* Lugar para el título y dos líneas de bajada: en una fila, los gráficos arrancan a la misma altura. */
+.panel-cabecera {
+  min-height: 58px;
+}
+
 .panel h3 {
   font-size: 14.5px;
   font-weight: 700;
@@ -608,7 +888,8 @@ input {
 
 .boton-vista {
   flex: none;
-  padding: 3px 9px;
+  min-height: 30px;
+  padding: 0 10px;
   border: 1px solid var(--regla);
   border-radius: 7px;
   background: transparent;
@@ -616,6 +897,7 @@ input {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--rapido) var(--curva), color var(--rapido) var(--curva);
 }
 
 .boton-vista:hover {
@@ -850,6 +1132,7 @@ input {
   height: 100%;
   border-radius: 4px;
   background: var(--serie-1);
+  transition: width var(--medio) var(--curva);
 }
 
 .cifra {
@@ -1011,19 +1294,31 @@ input {
 
 @media (max-width: 1020px) {
   .cuerpo {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+    padding: 8px 16px 16px;
   }
 
-  .resumen {
-    position: static;
-    max-height: none;
-    max-width: 360px;
+  .resumen-grilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resumen-grilla > .ticket-sombra {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  .seccion-pregunta {
+    font-size: 22px;
   }
 
   .barra {
     position: static;
     padding: 10px 16px;
+  }
+
+  /* La barra deja de estar fija: las pestañas se pegan arriba de todo. */
+  .pestanas {
+    top: 0;
   }
 
   .barra-acciones {
@@ -1040,7 +1335,47 @@ input {
   }
 }
 
+/* En pantallas táctiles, todo lo que se toca mide al menos 44 px. */
+@media (pointer: coarse) {
+  .rangos span,
+  .boton-barra,
+  .interruptor,
+  .pestanas a,
+  .boton-detalle,
+  .pista summary,
+  .errores summary,
+  .ver-mas {
+    min-height: 44px;
+  }
+
+  .errores summary {
+    display: flex;
+    align-items: center;
+  }
+
+  .boton-icono {
+    width: 44px;
+  }
+
+  .boton-vista {
+    min-height: 40px;
+  }
+}
+
 @media (max-width: 520px) {
+  .rangos {
+    width: 100%;
+  }
+
+  .rangos label {
+    flex: 1;
+  }
+
+  .rangos span {
+    justify-content: center;
+    padding: 0 6px;
+  }
+
   .span-3,
   .span-4,
   .span-6,

@@ -54,9 +54,12 @@ generados en el navegador y el tablero lo avisa con una franja.
 | Infraestructura | Memoria, CPU, pool de MySQL, servicios externos, logs, consultas por repositorio | `jvm.*`, `process.*`, `hikaricp.*`, `ofertar.outbound.requests`, `logback.events`, `spring.data.repository.invocations` |
 | Negocio | Usuarios, tickets, ingresos, cuentas nuevas, acciones en la app | `ofertar.*`, `app.events`, `/auth/**` |
 
-El ticket de la izquierda resume el rango elegido y marca lo que conviene revisar. Cada gráfico
-tiene su tabla equivalente en «Ver tabla». El selector va de 15 minutos a 7 días y los datos se
-refrescan solos cada 30 segundos.
+Se ve un sector a la vez, en pestañas (cada una tiene su URL: `#api`, `#negocio`…). Arranca en
+**Resumen**: el ticket resume el rango elegido y marca lo que conviene revisar, con un gráfico
+clave por sector. Cada sector abre con la pregunta que responde y para quién es; muestra primero
+los gráficos principales y deja el resto plegado en «Ver…». Cada gráfico explica qué busca
+mostrar, tiene «Cómo leerlo» y su tabla equivalente en «Ver tabla». El selector va de 15 minutos
+a 7 días y los datos se refrescan solos cada 30 segundos.
 
 ## Dónde está cada cosa
 
